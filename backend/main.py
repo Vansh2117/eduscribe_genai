@@ -190,6 +190,21 @@ def generate_notes(data: dict):
     if pyq_context:
         extra_context += f"\n\nPREVIOUS YEAR EXAM QUESTIONS:\n{pyq_context[:1000]}"
 
+    # Retrieval: if the lecture's slides/PYQs were indexed, put only the parts
+    # that match what was said into the prompt. Otherwise (older lectures, or
+    # the lecture_chunks table is missing) fall back to the leading text above.
+    context_source = "truncated" if extra_context else "none"
+    if lecture_id:
+        try:
+            from rag import retrieve_context, format_context
+            ctx = retrieve_context(lecture_id, summaries)
+            if ctx:
+                extra_context = format_context(ctx)
+                context_source = "retrieved"
+                print(f"[RAG] {len(ctx['slides'])} slides, {len(ctx['pyqs'])} PYQs retrieved")
+        except Exception as e:
+            print(f"[RAG] retrieval unavailable, using leading text: {e}")
+
     prompt = _build_prompt(numbered, extra_context)
     notes = ""
 
@@ -267,7 +282,7 @@ def generate_notes(data: dict):
             print(f"[Notes] Local fallback failed: {e}")
             notes = "# Lecture Notes\n\n## Key Points\n" + "\n".join(f"- {s}" for s in summaries)
 
-    return {"notes": notes, "session_id": lecture_id}
+    return {"notes": notes, "session_id": lecture_id, "context_source": context_source}
 
 
 @app.get("/session/{session_id}")
@@ -322,13 +337,15 @@ def add_lecture(
 
     ppt_text = ""
     pyq_text = ""
+    slide_texts: list[str] = []
 
     if ppt_file and ppt_file.filename:
         ppt_path = os.path.join(UPLOAD_DIR, f"ppt_{uuid.uuid4()}.pptx")
         try:
             with open(ppt_path, "wb") as f:
                 shutil.copyfileobj(ppt_file.file, f)
-            ppt_text = " ".join(extract_ppt_text(ppt_path))
+            slide_texts = extract_ppt_text(ppt_path)
+            ppt_text = " ".join(slide_texts)
         except Exception as e:
             print(f"PPT parse error: {e}")
         finally:
@@ -347,7 +364,19 @@ def add_lecture(
             if os.path.exists(pyq_path):
                 os.remove(pyq_path)
 
-    return create_lecture(subject_id, title.strip(), ppt_text, pyq_text)
+    lecture = create_lecture(subject_id, title.strip(), ppt_text, pyq_text)
+
+    # Index each slide and question for retrieval. Failure here (e.g. the
+    # lecture_chunks table hasn't been created) must not block the lecture.
+    lecture["indexed_chunks"] = 0
+    if slide_texts or pyq_text.strip():
+        try:
+            from rag import index_lecture
+            lecture["indexed_chunks"] = index_lecture(lecture["id"], subject_id, slide_texts, pyq_text)
+            print(f"[RAG] indexed {lecture['indexed_chunks']} chunks for lecture {lecture['id']}")
+        except Exception as e:
+            print(f"[RAG] indexing failed, notes will use leading text instead: {e}")
+    return lecture
 
 @app.get("/lectures/{lecture_id}")
 def get_lecture_route(lecture_id: str):

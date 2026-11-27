@@ -108,7 +108,7 @@ export function generateNotes(
   pyqText = "",
   lectureId = "",
 ) {
-  return request<{ notes: string; session_id: string }>("/generate-notes", {
+  return request<{ notes: string; session_id: string; context_source?: "retrieved" | "truncated" | "none" }>("/generate-notes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ summaries, transcripts, ppt_text: pptText, pyq_text: pyqText, lecture_id: lectureId }),

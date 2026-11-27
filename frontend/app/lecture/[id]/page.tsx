@@ -47,6 +47,7 @@ export default function LecturePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [nextUpdateIn, setNextUpdateIn] = useState(NOTES_INTERVAL_S);
+  const [contextSource, setContextSource] = useState<"retrieved" | "truncated" | "none" | "">("");
 
   const recorderRef = useRef<AudioRecorderHandle>(null);
   const lectureRef = useRef<Lecture | null>(null);
@@ -93,6 +94,7 @@ export default function LecturePage() {
       const result = await generateNotes(summaries, transcripts, l?.ppt_text || "", l?.pyq_text || "", id);
       if (result.notes && result.notes.length > 20) {
         setNotes(result.notes);
+        setContextSource(result.context_source || "");
         setNotesStatus("ready");
         setIsSaved(false);
       } else {
@@ -303,6 +305,14 @@ export default function LecturePage() {
           <div className="flex items-center justify-between mb-4">
             <span className="text-xs font-semibold text-gray-600 uppercase tracking-widest">Structured Notes</span>
             <div className="flex items-center gap-3">
+              {contextSource === "retrieved" && (
+                <span className="text-xs bg-emerald-900 text-emerald-300 px-2 py-0.5 rounded-full"
+                  title="Notes used the slides and PYQs that best match this lecture">Matched slides &amp; PYQs</span>
+              )}
+              {contextSource === "truncated" && (
+                <span className="text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full"
+                  title="This lecture's files aren't indexed, so only the start of the slides and PYQs was used">Leading slide text only</span>
+              )}
               {notesStatus === "generating" && <span className="text-xs text-blue-400 animate-pulse">✨ Generating...</span>}
               {notes && notesStatus !== "generating" && (
                 <button onClick={() => navigator.clipboard?.writeText(notes)}

@@ -3,7 +3,10 @@ from dotenv import load_dotenv
 
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
-supabase_url = os.getenv("SUPABASE_URL", "").strip()
+supabase_url = os.getenv("SUPABASE_URL", "").strip().strip('"').rstrip("/")
+# The client adds /rest/v1 itself; a pasted API URL would double it.
+if supabase_url.endswith("/rest/v1"):
+    supabase_url = supabase_url[: -len("/rest/v1")]
 supabase_key = os.getenv("SUPABASE_KEY", "").strip()
 
 
@@ -87,3 +90,24 @@ def get_lecture(lecture_id: str):
 
 def delete_lecture(lecture_id: str):
     _db().table("lectures").delete().eq("id", lecture_id).execute()
+
+# ── Lecture chunks (RAG) ──────────────────────────────
+def insert_chunks(rows: list[dict]):
+    for i in range(0, len(rows), 100):
+        _db().table("lecture_chunks").insert(rows[i:i + 100]).execute()
+
+def match_chunks(query_embeddings: list[list[float]], lecture_id: str, source: str, k: int):
+    r = _db().rpc("match_lecture_chunks", {
+        "query_embeddings": query_embeddings,
+        "p_lecture_id": lecture_id,
+        "p_source": source,
+        "match_count": k,
+    }).execute()
+    return r.data or []
+
+def count_chunks(lecture_id: str) -> dict:
+    r = _db().table("lecture_chunks").select("source").eq("lecture_id", lecture_id).execute()
+    counts = {"slide": 0, "pyq": 0}
+    for row in r.data or []:
+        counts[row["source"]] = counts.get(row["source"], 0) + 1
+    return counts

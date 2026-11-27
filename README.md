@@ -68,7 +68,9 @@ ANTHROPIC_API_KEY=your_anthropic_key
 ```
 
 **Step 2.4: Create the database tables**
-In the Supabase dashboard open **SQL Editor → New query**, paste the contents of [`backend/schema.sql`](backend/schema.sql) and run it. This creates the `subjects` and `lectures` tables the backend expects.
+In the Supabase dashboard open **SQL Editor → New query**, paste the contents of [`backend/schema.sql`](backend/schema.sql) and run it. This creates the `subjects` and `lectures` tables the backend expects, enables the `vector` (pgvector) extension, and creates the `lecture_chunks` table and `match_lecture_chunks` function used for retrieval. The script is safe to run again on an existing database.
+
+> **Retrieval (RAG):** when a lecture is created with slides or a PYQ paper, each slide and each question is embedded with `all-MiniLM-L6-v2` and stored in `lecture_chunks`. Notes generation then puts only the slides and questions that best match the lecture's chunk summaries into the prompt. Lectures created before this table existed fall back to the first 1,500 characters of slide text and 1,000 characters of PYQ text.
 
 > Without a valid Supabase config the server still starts, but the subject/lecture endpoints return a `503` with a message explaining what is missing. Open `http://localhost:8000/` to check: it reports `"database_configured": true/false`.
 
