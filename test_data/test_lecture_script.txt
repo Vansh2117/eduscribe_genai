@@ -1,0 +1,13 @@
+Good morning everyone. Today we will study the basics of artificial neural networks. A neural network is a computational model made of layers of simple units called neurons. Each neuron receives several inputs, multiplies each input by a weight, adds a bias, and passes the result through an activation function.
+
+The first layer is the input layer, which receives the raw features. The last layer is the output layer, which produces the prediction. Any layers between them are called hidden layers. A network with many hidden layers is called a deep neural network.
+
+This is important, so please note this definition. An activation function introduces non-linearity into the network. Without it, a stack of layers would behave like a single linear model. Common activation functions are the sigmoid, the hyperbolic tangent, and the rectified linear unit, usually called ReLU. ReLU outputs zero for negative inputs and returns the input itself for positive inputs.
+
+Now let us discuss how a network learns. During the forward pass, the input flows through the layers to produce an output. A loss function then measures the error between the prediction and the true label. For regression we often use mean squared error, and for classification we use cross entropy loss.
+
+Remember this formula for the exam. In gradient descent, each weight is updated as the old weight minus the learning rate multiplied by the gradient of the loss with respect to that weight. The learning rate controls the size of each step. If it is too large, training can diverge. If it is too small, training becomes very slow.
+
+The gradients are computed with an algorithm called backpropagation. Backpropagation applies the chain rule of calculus, starting from the output layer and moving backwards through the network, layer by layer.
+
+Finally, a common problem is overfitting, where the model memorises the training data but performs poorly on new data. Two standard remedies are dropout, which randomly switches off neurons during training, and early stopping, which halts training when the validation loss stops improving. In the next lecture we will look at convolutional neural networks.
